@@ -1,0 +1,99 @@
+# Safeguard CI/CD 工作流
+# 用于在 GitHub Actions 中自动扫描下载的产物和文件
+
+name: Safeguard Security Scan
+
+on:
+  # 手动触发
+  workflow_dispatch:
+    inputs:
+      scan_path:
+        description: '扫描路径（相对于仓库根目录）'
+        required: true
+        default: '.'
+      fail_on_warning:
+        description: '告警时是否使 CI 失败'
+        required: false
+        type: boolean
+        default: false
+
+  # 下载 Release 产物时自动触发
+  release:
+    types: [published]
+
+  # 拉取请求时扫描
+  pull_request:
+    paths:
+      - '**.zip'
+      - '**.tar.gz'
+      - '**.tgz'
+      - '**.exe'
+      - '**.msi'
+      - '**.apk'
+      - '**.jar'
+      - '**.dmg'
+      - '**.AppImage'
+
+jobs:
+  safeguard-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Safeguard Scanner
+        run: |
+          # 下载并安装 safeguard-scanner
+          curl -L -o safeguard-scanner https://github.com/safeguard/safeguard/releases/latest/download/safeguard-scanner-linux-amd64
+          chmod +x safeguard-scanner
+          sudo mv safeguard-scanner /usr/local/bin/
+
+      - name: 验证安装
+        run: safeguard-scanner version
+
+      - name: 执行安全扫描
+        id: scan
+        run: |
+          SCAN_PATH="${{ github.event.inputs.scan_path || '.' }}"
+          echo "扫描路径: $SCAN_PATH"
+          
+          # 使用 CI 模式扫描
+          safeguard-scanner ci "$SCAN_PATH" --format github-actions 2>&1 | tee safeguard-report.txt
+          
+          # 提取结果
+          FAILURES=$(grep -oP 'safeguard-failures=\K\d+' safeguard-report.txt || echo "0")
+          WARNINGS=$(grep -oP 'safeguard-warnings=\K\d+' safeguard-report.txt || echo "0")
+          
+          echo "failures=$FAILURES" >> $GITHUB_OUTPUT
+          echo "warnings=$WARNINGS" >> $GITHUB_OUTPUT
+
+      - name: 上传扫描报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: safeguard-scan-report
+          path: safeguard-report.txt
+          retention-days: 30
+
+      - name: 告警时检查
+        if: steps.scan.outputs.failures > 0 || (github.event.inputs.fail_on_warning == 'true' && steps.scan.outputs.warnings > 0)
+        run: |
+          echo "::error::Safeguard 安全扫描发现 ${{ steps.scan.outputs.failures }} 个失败和 ${{ steps.scan.outputs.warnings }} 个告警"
+          exit 1
+
+      - name: 扫描通过
+        if: steps.scan.outputs.failures == 0
+        run: echo "✅ Safeguard 安全扫描通过"
+
+  # 可选：使用 Docker 的扫描方式
+  safeguard-docker-scan:
+    runs-on: ubuntu-latest
+    container:
+      image: safeguard/scanner:latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 使用 Docker 扫描
+        run: |
+          safeguard-scanner ci /workspace --format github-actions

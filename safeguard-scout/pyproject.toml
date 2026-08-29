@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "safeguard-scout"
+version = "0.1.0"
+description = "Safeguard 全能型安全助手 - 文件安全检测工具"
+requires-python = ">=3.10"
+readme = "README.md"
+license = {text = "MIT"}
+
+authors = [
+    {name = "Safeguard Team"}
+]
+
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Topic :: System :: Archiving :: Packaging",
+]
+
+dependencies = [
+    "typer>=0.12",
+    "rich>=13.0",
+    "fastapi>=0.109",
+    "uvicorn[standard]>=0.27",
+    "httpx>=0.26",
+    "pydantic>=2.0",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.6",
+    "aiofiles>=23.0",
+    "yara-python>=4.0",
+    "sqlite3-orm>=0.1",
+]
+
+[project.urls]
+"Homepage" = "https://github.com/safeguard/safeguard"
+"Bug Tracker" = "https://github.com/safeguard/safeguard/issues"
+
+[project.scripts]
+safeguard-scout = "safeguard_scout.cli.app:main"
+
+[tool.setuptools.packages.find]
+include = ["safeguard_scout*"]
+
+[tool.setuptools.package-data]
+"safeguard_scout" = ["web/templates/*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
